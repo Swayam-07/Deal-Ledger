@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Deal ledger</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🧾%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#F3F2F9;--card:#fff;--ink:#1D1B3A;--mut:#6A6884;--line:#E3E1F0;--acc:#5A3FD8;--on:#fff;--done:#17784B;--doneb:#DDF3E8;--ret:#A35F00;--retb:#FCEBCB;--cancel:#B93030;--cancelb:#FADCDC;--open:#3450BC;--openb:#E0E6FA;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13121F;--card:#1E1C30;--ink:#EEEDFA;--mut:#9D9BB8;--line:#2E2C46;--acc:#9C8BFF;--on:#14112B;--done:#5FD39A;--doneb:#17332A;--ret:#F0B35A;--retb:#3A2B10;--cancel:#F28585;--cancelb:#3B1B1F;--open:#8FA7FF;--openb:#1C2547;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#13121F;--card:#1E1C30;--ink:#EEEDFA;--mut:#9D9BB8;--line:#2E2C46;--acc:#9C8BFF;--on:#14112B;--done:#5FD39A;--doneb:#17332A;--ret:#F0B35A;--retb:#3A2B10;--cancel:#F28585;--cancelb:#3B1B1F;--open:#8FA7FF;--openb:#1C2547;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "DM Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:14px 16px 8px;max-width:640px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between}
+h1{font:800 26px/1 "Bricolage Grotesque",system-ui,sans-serif;margin:0;letter-spacing:-.02em}
+.xl{display:flex;gap:6px;align-items:center;border:0;background:var(--acc);color:var(--on);font:700 13px "DM Sans",sans-serif;padding:9px 13px;border-radius:99px;cursor:pointer}
+.stats{display:flex;margin:14px 0 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stats div{flex:1;padding:9px 0 9px 12px;border-left:1px solid var(--line)}.stats div:first-child{border:0;padding-left:0}
+.stats b{display:block;font:800 19px "Bricolage Grotesque",system-ui,sans-serif}.stats span{font-size:12px;color:var(--mut)}
+.tools{display:flex;gap:8px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+.tools input{flex:1;min-width:0}.tools select{width:auto}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:99px;font:500 13px "DM Sans",sans-serif;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{max-width:640px;margin:0 auto;padding:6px 16px 110px;display:grid;gap:10px}
+.card{all:unset;box-sizing:border-box;display:block;background:var(--card);border-radius:14px;padding:12px 14px 12px 16px;border-left:5px solid var(--open);cursor:pointer}
+.card.done{border-color:var(--done)}.card.ret{border-color:var(--ret)}.card.cancel{border-color:var(--cancel)}
+.card:focus-visible{outline:2px solid var(--acc)}
+.r1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.r1 strong{font-size:16px;overflow-wrap:anywhere}.amt{font:800 17px "Bricolage Grotesque",system-ui,sans-serif;white-space:nowrap}
+.r2{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:2px 0 8px}
+.r3{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag{background:var(--bg);padding:2px 9px;border-radius:8px;font-size:12px}
+.pill{margin-left:auto;padding:2px 10px;border-radius:99px;font:700 12px "DM Sans",sans-serif;background:var(--openb);color:var(--open)}
+.pill.done{background:var(--doneb);color:var(--done)}.pill.ret{background:var(--retb);color:var(--ret)}.pill.cancel{background:var(--cancelb);color:var(--cancel)}
+.r4{font-size:12px;color:var(--mut);margin-top:8px}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:20px;border:0;background:var(--acc);color:var(--on);font:600 32px/1 "DM Sans",sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(60,40,160,.35);z-index:6}
+.ov{position:fixed;inset:0;background:rgba(18,16,38,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.ov[hidden]{display:none}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:1fr 1fr;gap:12px;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.sheet{animation:none}}
+.sheet h2{grid-column:1/-1;margin:0;font:800 21px "Bricolage Grotesque",system-ui,sans-serif}
+.sheet label{grid-column:1/-1;display:grid;gap:4px;font-size:13px;color:var(--mut)}.sheet label.half{grid-column:auto}
+.acts{grid-column:1/-1;display:flex;gap:8px}
+.acts button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:12px;border-radius:12px;font:700 14px "DM Sans",sans-serif;cursor:pointer}
+.acts .p{background:var(--acc);color:var(--on);border-color:var(--acc);flex:2}.acts .d{color:var(--cancel)}.acts .d.sure{background:var(--cancel);color:var(--card)}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:88%;text-align:center}
+#toast[hidden]{display:none}
+.r4.late{color:var(--cancel);font-weight:700}
+.r5{font-size:13px;margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+</style></head>
+<body>
+<header>
+<div class="top"><h1>Deal ledger</h1>
+<button class="xl" id="xl" aria-label="Download all deals as Excel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 20h16"/></svg>Excel</button></div>
+<div class="stats"><div><b id="sN">0</b><span>orders</span></div><div><b id="sA">₹0</b><span>total amount</span></div><div><b id="sO">0</b><span>refunds pending</span></div></div>
+<div class="tools"><input id="q" type="search" placeholder="Search by order ID, product or account" aria-label="Search deals"><select id="so" aria-label="Sort deals"><option value="new">Recently added</option><option value="date">Purchase date</option><option value="amt">Amount</option></select></div>
+<div class="chips" id="chips"></div>
+</header>
+<main id="list"></main>
+<button class="fab" id="fab" aria-label="Add a deal">+</button>
+<div class="ov" id="ov" hidden><form class="sheet" id="sh"></form></div>
+<div id="toast" role="status" hidden></div>
+<script>
+const D=[];
+const $=s=>document.querySelector(s),h=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const LS='dealLedger.v2',MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const F=[['product','Product name','text'],['orderId','Order ID','text'],['amt','Amount (₹)','number',1],['date','Date of purchase','date',1],['accBy','Account by','text',1],['dealType','Deal type','text',1],['returnForm','Return form date','date',1],['refundTime','Refund time (days)','number',1],['refunded','Amount refunded','select',1],['_due','Refund date (auto)','calc',1],['review','Review','textarea'],['mediator','Mediator name','text']];
+const K=F.map(f=>f[0]);
+let deals;try{deals=JSON.parse(localStorage.getItem(LS))}catch(e){}
+if(!Array.isArray(deals))deals=D.slice();
+const iso=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:'',n=s=>String(s||'').toLowerCase().replace(/[\s-]/g,''),today=new Date().toLocaleDateString('en-CA');
+const due=d=>{const k=parseFloat(d.refundTime);if(!d.returnForm||isNaN(k))return'';const x=new Date(d.returnForm+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+Math.round(k));return x.toISOString().slice(0,10)};
+deals=deals.map(d=>{const{notes,...r}=d;return{...r,mediator:d.mediator??notes??'',returnForm:iso(d.returnForm),review:d.review||'',refundTime:parseFloat(d.refundTime)||'',refunded:/done/i.test(d.refunded)?'Done':'Pending'}});
+let nid=Math.max(0,...deals.map(d=>d.id))+1,view={s:'all'},cur=null,DL=null,tt;
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(deals))}catch(e){}};
+const inr=n=>'₹'+(+n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const fd=s=>{if(!s)return'';const[y,m,d]=s.split('-');return+d+' '+MO[m-1]+' '+y};
+const st=d=>d.refunded=='Done'?'done':'open';
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
+function render(){
+ const c={all:deals.length,done:0,ret:0,cancel:0,open:0};deals.forEach(d=>c[st(d)]++);
+ $('#sN').textContent=c.all;$('#sA').textContent=inr(deals.reduce((a,d)=>a+(+d.amt||0),0));$('#sO').textContent=c.open;
+ $('#chips').replaceChildren(...[['all','All'],['done','Done'],['open','Pending']].map(([k,l])=>{const b=h('button','',l+' '+c[k]);b.setAttribute('aria-pressed',view.s==k);b.onclick=()=>{view.s=k;render()};return b}));
+ const q=$('#q').value.trim().toLowerCase(),o=$('#so').value;
+ const r=deals.filter(d=>(view.s=='all'||st(d)==view.s)&&(!q||n(d.orderId).includes(n(q))||[d.product,d.accBy,d.dealType,d.mediator,d.review].join(' ').toLowerCase().includes(q)));
+ r.sort(o=='amt'?(a,b)=>(+b.amt||0)-(+a.amt||0):o=='date'?(a,b)=>(b.date||'').localeCompare(a.date||'')||b.id-a.id:(a,b)=>b.id-a.id);
+ if(!r.length){$('#list').replaceChildren(h('div','empty',deals.length?'No deals match. Clear the search or filter.':'No deals yet. Tap + to add your first deal.'));return}
+ $('#list').replaceChildren(...r.map(d=>{const s=st(d),du=due(d),b=h('button','card '+s);
+  const a=h('div','r1');a.append(h('strong','',d.product||'Untitled deal'),h('span','amt',inr(d.amt)));
+  const g=h('div','r3');[d.accBy,d.dealType].forEach(x=>x&&g.append(h('span','tag',x)));
+  g.append(h('span','pill '+s,d.refunded||'Pending'));
+  b.append(a,h('div','r2',d.orderId||'No order ID'),g,h('div','r4'+(s=='open'&&du&&du<today?' late':''),[d.date&&'Bought '+fd(d.date),du&&'Refund due '+fd(du),d.mediator&&'Via '+d.mediator].filter(Boolean).join('   ')),d.review?h('div','r5',d.review):'');
+  b.onclick=()=>openSheet(d.id);return b}));
+}
+function closeSheet(){$('#ov').hidden=true}
+function openSheet(id){
+ cur=id;const d=id?deals.find(x=>x.id==id):{},f=$('#sh');f.replaceChildren(h('h2','',id?'Edit deal':'New deal'));
+ F.forEach(([k,l,t,half])=>{const w=h('label',half?'half':''),i=h(t=='select'?'select':t=='textarea'?'textarea':'input');w.append(h('span','',l));
+  if(t=='select')['Pending','Done'].forEach(o=>i.append(new Option(o,o)));else if(t=='calc'){i.readOnly=true;i.tabIndex=-1}else if(t=='textarea')i.rows=3;else i.type=t;
+  if(t=='number'){i.step='any';i.inputMode='decimal'}if(k=='product')i.required=true;if(k=='review')i.placeholder='Write the review or description';
+  i.name=k;i.value=t=='calc'?'':t=='select'?(d[k]||'Pending'):(d[k]??'');w.append(i);f.append(w)});
+ const upd=()=>{const g=n=>f.elements[n].value;f.elements._due.value=fd(due({returnForm:g('returnForm'),refundTime:g('refundTime')}))||'Auto-calculated'};
+ ['returnForm','refundTime'].forEach(n=>f.elements[n].addEventListener('input',upd));upd();
+ const a=h('div','acts'),sv=h('button','p','Save deal'),cn=h('button','','Cancel');sv.type='submit';cn.type='button';cn.onclick=closeSheet;a.append(cn);
+ if(id){const x=h('button','d','Delete');x.type='button';x.onclick=()=>{if(!x.classList.contains('sure')){x.classList.add('sure');x.textContent='Tap again to delete';return}
+  deals=deals.filter(z=>z.id!=id);save();closeSheet();render();toast('Deal deleted')};a.append(x)}
+ a.append(sv);f.append(a);$('#ov').hidden=false;
+}
+$('#sh').onsubmit=e=>{e.preventDefault();const v={};new FormData(e.target).forEach((x,k)=>v[k]=String(x).trim());
+ delete v._due;v.amt=v.amt===''?'':parseFloat(v.amt);v.refundTime=v.refundTime===''?'':parseFloat(v.refundTime);
+ if(cur){Object.assign(deals.find(x=>x.id==cur),v);toast('Deal updated')}else{deals.push({id:nid++,...v});toast('Deal added');scrollTo(0,0)}
+ save();closeSheet();render()};
+$('#ov').onclick=e=>{if(e.target==$('#ov'))closeSheet()};
+addEventListener('keydown',e=>{if(e.key=='Escape')closeSheet()});
+$('#fab').onclick=()=>openSheet(null);$('#q').oninput=render;$('#so').onchange=render;
+async function xl(){
+ if(!window.XLSX)return toast('Excel library did not load. Check your connection and retry.');
+ const H=['Order ID','Amount','Account by','Deal type','Date of purchase','Return form date','Review','Refund time (days)','Refund date','Product name','Amount refunded','Mediator name'],dd=s=>s?new Date(s+'T00:00:00Z'):'';
+ const rows=[...deals].sort((a,b)=>b.id-a.id).map(d=>[d.orderId,d.amt===''?'':+d.amt,d.accBy,d.dealType,dd(d.date),dd(d.returnForm),d.review,d.refundTime,dd(due(d)),d.product,d.refunded,d.mediator]);
+ const ws=XLSX.utils.aoa_to_sheet([H,...rows],{cellDates:true,dateNF:'dd-mmm-yyyy'});
+ ws['!cols']=[26,10,12,18,15,15,30,12,15,26,15,20].map(w=>({wch:w}));
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Deals');
+ const fn='deals-'+new Date().toISOString().slice(0,10)+'.xlsx',data=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+ try{if(DL)await DL.save({filename:fn,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=fn;document.body.append(a);a.click();a.remove()}toast('Excel file ready')}
+ catch(e){toast(e&&e.code=='declined'?'Download cancelled':'Could not save the file')}
+}
+$('#xl').onclick=xl;
+try{if(window.claude)claude.use('downloads').then(x=>{DL=x}).catch(()=>{})}catch(e){}
+render();
+</script></body></html>
